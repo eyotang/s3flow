@@ -31,6 +31,8 @@ func NewCommand(name string) *cobra.Command {
 	switch name {
 	case "du":
 		return newDUCommand()
+	case "md5sum":
+		return newMD5SumCommand()
 	case "presign":
 		return newPresignCommand()
 	}
@@ -120,8 +122,7 @@ func newPresignCommand() *cobra.Command {
 	return cmd
 }
 
-func newClientCommand(name, usage, description string, run func(context.Context, *s3.Client, *cobra.Command) error) *cobra.Command {
-	var connection pkg.Options
+func newObjectCommand(name, usage, description string, connection *pkg.Options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use: name + " [flags] " + usage, Short: description,
 		Aliases: []string{"s3" + name}, Version: update.Version,
@@ -138,12 +139,20 @@ func newClientCommand(name, usage, description string, run func(context.Context,
 		return pflag.NormalizedName(name)
 	})
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	pkg.AddConnectionFlags(fs, &connection)
+	pkg.AddConnectionFlags(fs, connection)
 	pkg.AddCobraFlags(flags, fs)
-	cmd.RunE = func(c *cobra.Command, _ []string) error {
+	cmd.PreRun = func(c *cobra.Command, _ []string) {
 		connection.CredentialsExplicit = flags.Changed("ak") || flags.Changed("sk") || flags.Changed("session-token")
 		connection.AWSDirectoryExplicit = flags.Changed("aws")
 		connection.AWSProfileExplicit = flags.Changed("profile") || flags.Changed("p")
+	}
+	return cmd
+}
+
+func newClientCommand(name, usage, description string, run func(context.Context, *s3.Client, *cobra.Command) error) *cobra.Command {
+	var connection pkg.Options
+	cmd := newObjectCommand(name, usage, description, &connection)
+	cmd.RunE = func(c *cobra.Command, _ []string) error {
 		cfg, err := pkg.ResolveConnectionConfig(connection, pkg.ConnectionConfig(connection))
 		if err != nil {
 			return err

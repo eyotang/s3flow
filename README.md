@@ -1,6 +1,6 @@
 # s3flow
 
-`s3flow` 是原生统一入口：`s3flow get` 用于下载，`s3flow push` 用于上传文件或目录，`s3flow unzip` 将 S3 ZIP 流式解压到 S3。`s3flow rg` 搜索 S3 对象内容，`s3flow tree` 列出 S3 目录树，`s3flow du` 按一级子前缀汇总容量和对象数。通过 `sync` 增量同步目录，`cp` 复制文件，`mv` 移动文件，`presign` 生成临时下载链接。各子命令共用 AWS 配置，也提供同名加 `s3` 前缀的独立入口，例如 `s3sync` 和 `s3presign`。
+`s3flow` 是原生统一入口：`s3flow get` 用于下载，`s3flow push` 用于上传文件或目录，`s3flow unzip` 将 S3 ZIP 流式解压到 S3。`s3flow rg` 搜索 S3 对象内容，`s3flow tree` 列出 S3 目录树，`s3flow du` 按一级子前缀汇总容量和对象数，`s3flow md5sum` 计算一个或多个 S3 对象和本地文件的 MD5。通过 `sync` 增量同步目录，`cp` 复制文件，`mv` 移动文件，`presign` 生成临时下载链接。各子命令共用 AWS 配置，也提供同名加 `s3` 前缀的独立入口，例如 `s3sync` 和 `s3presign`。
 
 `s3get` 是一个基于 Bubble Tea 的 S3 并发分片下载工具。S3 URI 模式通过 `HeadObject` 获取对象大小，预签名 URL 模式通过 `GET bytes=0-0` 探测大小，随后自动规划 Range 分片并发下载；界面使用 Bubbles Animated Progress 展示实时进度、速度、剩余时间和最终耗时。
 
@@ -10,17 +10,18 @@
 
 ### npm 一键安装
 
-需要 Node.js 18 或更高版本（含 npm/npx），无需 Go 或 GitHub 账号。
+需要 Node.js 18 或更高版本（含 npm/npx），无需 Go 或 GitHub 账号。使用新增的 `s3md5sum` 时，请从 [v0.9.0 发布页](https://github.com/eyotang/s3flow/releases/tag/v0.9.0) 下载 `eyotang-s3flow-0.9.0.tgz`，然后在下载目录运行以下命令。
 
 ```bash
-npx @eyotang/s3flow@latest install
+npx --yes --package=./eyotang-s3flow-0.9.0.tgz s3flow install
 s3get --help
 s3push --help
+s3md5sum --help
 ```
 
-安装器使用 npm 的全局安装目录，安装统一入口和十个独立命令。可指定可写目录：`npx @eyotang/s3flow@latest install --prefix <目录>`，并将输出提示中的命令目录加入 `PATH`。全局安装只保留当前平台的二进制，不依赖 npx 缓存；同一条安装命令可用于升级。已有 AWS 配置继续使用，不需要在安装时填写凭据。
+安装器使用 npm 的全局安装目录，安装统一入口和十一个独立命令。可指定可写目录：`npx --yes --package=./eyotang-s3flow-0.9.0.tgz s3flow install --prefix <目录>`，并将输出提示中的命令目录加入 `PATH`。全局安装只保留当前平台的二进制，不依赖 npx 缓存；同一条安装命令可用于升级。已有 AWS 配置继续使用，不需要在安装时填写凭据。
 
-临时使用而不进行全局安装：`npx @eyotang/s3flow@latest s3get --help` 或 `npx @eyotang/s3flow@latest s3push --help`。公开 npm 包内置二进制，不要求使用者访问私有 GitHub 仓库。
+临时使用而不进行全局安装：`npx @eyotang/s3flow@latest s3get --help` 或 `npx @eyotang/s3flow@latest s3push --help`。npm registry 的版本可能与 GitHub Release 不同。
 
 ### 统一命令入口
 
@@ -36,9 +37,10 @@ s3flow push ./data s3://bucket/backup/
 s3flow unzip s3://bucket/archive.zip s3://bucket/extracted/
 s3flow tree s3://bucket/backup/
 s3flow du s3://bucket/backup/ --top 10
+s3flow md5sum s3://bucket/path/file.zip
 ```
 
-命令行帮助使用英文，`get`、`push` 和 `unzip` 的参数按 Connection、Credentials、Transfer、Files、General 分区展示。子命令由 Cobra 解析参数，直接调用共享的 Go 传输与终端界面实现。长参数使用 `--flag`，短参数使用 `-p`、`-o`、`-r` 等形式，参数可放在路径前后。兼容 `s3flow s3get`、`s3flow s3push`、`s3flow s3unzip`、`s3flow s3rg`、`s3flow s3tree`、`s3flow s3du`、`s3flow s3sync`、`s3flow s3cp`、`s3flow s3mv` 和 `s3flow s3presign` 写法。临时使用可执行 `npx @eyotang/s3flow@latest get --help` 或 `npx @eyotang/s3flow@latest push --help`。
+命令行帮助使用英文，`get`、`push` 和 `unzip` 的参数按 Connection、Credentials、Transfer、Files、General 分区展示。子命令由 Cobra 解析参数，直接调用共享的 Go 传输与终端界面实现。长参数使用 `--flag`，短参数使用 `-p`、`-o`、`-r` 等形式，参数可放在路径前后。兼容 `s3flow s3get`、`s3flow s3push`、`s3flow s3unzip`、`s3flow s3rg`、`s3flow s3tree`、`s3flow s3du`、`s3flow s3md5sum`、`s3flow s3sync`、`s3flow s3cp`、`s3flow s3mv` 和 `s3flow s3presign` 写法。临时使用可执行 `npx @eyotang/s3flow@latest get --help` 或 `npx @eyotang/s3flow@latest push --help`。
 
 ### 查看当前版本
 
@@ -60,23 +62,22 @@ npm/npx 用于首次安装引导。正式发布的 `s3flow` 在执行 get/push/u
 
 ### 可选：GitHub Release 安装
 
-需要 Node.js 18 或更高版本（含 npm/npx）。本仓库为私有仓库，先使用有仓库访问权限的 GitHub 账号登录 GitHub CLI（首次使用执行 `gh auth login`），下载安装包后用 npx 运行：
+已配置 GitHub CLI 的用户也可以用 `gh release download` 下载安装包，然后通过 npx 临时运行。
 
 ```bash
-gh release download v0.8.0 --repo eyotang/s3flow --pattern eyotang-s3flow-0.8.0.tgz
-npx --yes --package=./eyotang-s3flow-0.8.0.tgz s3get --help
-npx --yes --package=./eyotang-s3flow-0.8.0.tgz s3push --help
-npx --yes --package=./eyotang-s3flow-0.8.0.tgz s3tree --size s3://my-bucket/logs/
+gh release download v0.9.0 --repo eyotang/s3flow --pattern eyotang-s3flow-0.9.0.tgz
+npx --yes --package=./eyotang-s3flow-0.9.0.tgz s3get --help
+npx --yes --package=./eyotang-s3flow-0.9.0.tgz s3push --help
+npx --yes --package=./eyotang-s3flow-0.9.0.tgz s3tree --size s3://my-bucket/logs/
+npx --yes --package=./eyotang-s3flow-0.9.0.tgz s3md5sum --help
 ```
-
-也可在已登录 GitHub 的浏览器中从 [v0.8.0 发布页](https://github.com/eyotang/s3flow/releases/tag/v0.8.0) 下载 `eyotang-s3flow-0.8.0.tgz`，然后在下载目录执行上述 npx 命令。私有 Release 的匿名 URL 会返回 404，因此不能直接把下载 URL 传给 npx。
 
 把 `--help` 替换成下文对应命令的参数即可下载或上传。npx 会自动将包安装到 npm 缓存，并选择当前系统的二进制；Windows、macOS、Linux 的 x86_64 和 ARM64 使用相同命令。包中包含全部平台的 `s3flow` 统一二进制，无需 Go、编译器或安装脚本。再次运行可复用缓存；运行目录改变时请将 `--package` 指向安装包的实际路径。
 
 也可以一次安装，之后直接使用 `s3get` 和 `s3push`：
 
 ```bash
-npm install --global ./eyotang-s3flow-0.8.0.tgz
+npm install --global ./eyotang-s3flow-0.9.0.tgz
 s3get --help
 s3push --help
 ```
@@ -105,6 +106,7 @@ go build -o s3unzip ./cmd/s3unzip
 go build -o s3rg ./cmd/s3rg
 go build -o s3tree ./cmd/s3tree
 go build -o s3du ./cmd/s3du
+go build -o s3md5sum ./cmd/s3md5sum
 go build -o s3sync ./cmd/s3sync
 go build -o s3cp ./cmd/s3cp
 go build -o s3mv ./cmd/s3mv
@@ -122,19 +124,19 @@ make build
 本地构建全部六种系统/架构的发布包及 npx 安装包（需要 Go、Node.js/npm、Bash、tar、zip 和 shasum）：
 
 ```bash
-make release VERSION=v0.8.0
+make release VERSION=v0.9.0
 ```
 
-产物位于 `dist/v0.8.0/`，包含六个系统压缩包、通用 npm 安装包和 `checksums.txt`。构建禁用 CGO，原生压缩包包含统一入口和十个独立命令，npm 包内置统一二进制并提供十一个启动入口。相同版本的输出目录存在时会拒绝覆盖。版本标签必须与 `package.json` 的版本一致；npm 安装包文件名由包名与版本号生成。
+产物位于 `dist/v0.9.0/`，包含六个系统压缩包、通用 npm 安装包和 `checksums.txt`。构建禁用 CGO，原生压缩包包含统一入口和十一个独立命令，npm 包内置统一二进制并提供十二个启动入口。相同版本的输出目录存在时会拒绝覆盖。版本标签必须与 `package.json` 的版本一致；npm 安装包文件名由包名与版本号生成。
 
 将发布配置提交并推送后，推送版本标签即可触发 GitHub Actions：
 
 ```bash
-git tag v0.8.0
-git push origin v0.8.0
+git tag -a v0.9.0 -m "s3flow v0.9.0"
+git push origin v0.9.0
 ```
 
-工作流先在 Windows、macOS、Linux 上运行 Go 测试、Node.js 启动器测试和真实 npm 包安装/运行测试，通过后构建全部发布包并创建 GitHub Release。npm 测试在独立缓存中禁用网络和安装脚本，验证统一入口、十个子命令、兼容入口、退出码以及全局安装后清理缓存仍可运行。手动触发工作流只运行测试。带连字符的版本（例如 `v0.8.0-rc.1`）会标记为预发布。
+工作流先在 Windows、macOS、Linux 上运行 Go 测试、Node.js 启动器测试和真实 npm 包安装/运行测试，通过后构建全部发布包并创建 GitHub Release。npm 测试在独立缓存中禁用网络和安装脚本，验证统一入口、十一个子命令、兼容入口、退出码以及全局安装后清理缓存仍可运行。手动触发工作流只运行测试。带连字符的版本（例如 `v0.9.0-rc.1`）会标记为预发布。
 
 需要发布到 npm registry 时，先确认包名的发布权限并完成 `npm login`，再使用 `npm publish <构建好的安装包.tgz> --access public` 发布；不能直接发布源码目录，因为其中没有内置二进制。当前 GitHub 工作流只向 GitHub Release 上传安装包。
 
@@ -387,6 +389,29 @@ s3du -sb s3://my-bucket/logs/          # 只看对象总数和精确字节数
 
 统计使用分页的 `ListObjectsV2`，需要 `s3:ListBucket` 权限。大小来自当前可见对象的内容长度，排除历史版本、未完成的分片上传和以 `/` 结尾的零字节目录标记。普通零字节文件计为一个对象。
 
+## 计算文件和 S3 对象的 MD5
+
+```bash
+# 单个对象，或混合指定多个本地文件和 S3 对象
+s3flow md5sum s3://my-bucket/reports/data.bin
+s3md5sum -p production "./月度 报表.csv" s3://my-bucket/reports/data.bin ./data.bin
+
+# 在项目根目录直接试用，重复路径会产生独立的结果
+s3flow md5sum README.md LICENSE README.md
+s3md5sum --plain README.md LICENSE
+s3flow md5sum README.md LICENSE > checksums.md5
+s3md5sum --table README.md LICENSE > results.txt
+```
+
+`s3flow md5sum`、`s3md5sum` 和 `s3flow s3md5sum` 等效。每次至少指定一个普通文件或完整的 `s3://bucket/key`，按输入顺序逐个处理。目录、桶根、以 `/` 结尾的前缀和标准输入 `-` 不受支持，不进行递归。文件名以连字符开头时可写成 `s3md5sum -- -report.csv`。
+
+- **终端表格**按行显示路径、完整的 MD5 和状态。长路径自动折行，窄屏时摘要另起一行。读取耗时较长时会动态显示当前序号和已读字节数。命令结束后表格留在终端，便于查看和复制。按 Ctrl+C 可取消，已完成的结果会保留。
+- **重定向和管道**默认只输出成功项，每行是 32 位小写十六进制 MD5、两个空格和输入路径。错误写到标准错误流。反斜杠、换行、回车按 GNU `md5sum` 的规则转义。为防止控制终端，ESC 等特殊字符使用可见转义，这类路径不能直接用 `md5sum -c` 还原。
+- **切换显示**可用 `--plain` 强制纯文本，或用 `--table` 在重定向时保留静态表格。两者互斥。重定向时均无颜色和进度动画。
+- **失败处理**会显示原因并继续处理后续路径。失败或中断的文件没有校验值。全部成功返回 0，读取失败返回 1，参数或配置有误返回 2，取消返回 130。
+
+本地文件无需 AWS 配置。S3 沿用 `-p/--profile`、`--aws`、`--endpoint` 等选项，读取对象需要 `s3:GetObject` 权限。命令流式读取全部原始字节，不解压、不落盘。分片上传等情况下 ETag 可能与内容 MD5 不同，因此始终按实际内容计算。
+
 ## 增量同步、复制、移动和临时下载链接
 
 ```bash
@@ -414,10 +439,10 @@ s3presign -p production s3://my-bucket/report.csv --expires-in 900
 ## 代码结构
 
 - `cmd/s3flow/`：Cobra 根命令、子命令装配、自更新入口与退出码。
-- `cmd/s3get/`、`cmd/s3push/`、`cmd/s3unzip/`、`cmd/s3rg/`、`cmd/s3tree/`、`cmd/s3du/`、`cmd/s3sync/`、`cmd/s3cp/`、`cmd/s3mv/` 和 `cmd/s3presign/`：独立入口。
+- `cmd/s3get/`、`cmd/s3push/`、`cmd/s3unzip/`、`cmd/s3rg/`、`cmd/s3tree/`、`cmd/s3du/`、`cmd/s3md5sum/`、`cmd/s3sync/`、`cmd/s3cp/`、`cmd/s3mv/` 和 `cmd/s3presign/`：独立入口。
 - `internal/get/`、`internal/push/`：可复用的下载、上传实现，以及各自的参数、界面和测试。
 - `internal/unzip/`：ZIP 索引读取、分片下载、流式解压、并行上传及校验清理。
-- `internal/objectcmd/`：容量统计、增量同步、复制、移动和 GET URL 签名。
+- `internal/objectcmd/`：容量统计、多文件 MD5 校验、增量同步、复制、移动和 GET URL 签名。
 - `internal/tree/`：分页列举 S3 对象和输出目录树。
 - `internal/pkg/`：共用的 AWS 配置、连接参数、S3 客户端、URI 解析、参数分区、字节大小和分片规划。
 - `internal/update/`：原生更新检测、下载进度、重试、校验和可执行文件替换。

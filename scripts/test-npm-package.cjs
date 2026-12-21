@@ -11,10 +11,11 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), 's3flow-npx-'));
 const npmCLI = process.env.npm_execpath;
 if (!npmCLI) throw new Error('Run this check with npm run test:package');
 const commands = Object.entries({ s3get: 'get', s3push: 'push', s3unzip: 'unzip', s3rg: 'rg', s3tree: 'tree', s3du: 'du',
-  s3sync: 'sync', s3cp: 'cp', s3mv: 'mv', s3presign: 'presign' });
+  s3md5sum: 'md5sum', s3sync: 'sync', s3cp: 'cp', s3mv: 'mv', s3presign: 'presign' });
 
 function helpFlag(subcommand) {
   if (subcommand === 'du') return /--summarize\b/;
+  if (subcommand === 'md5sum') return /--table\b/;
   if (subcommand === 'presign') return /--expires-in\b/;
   return subcommand === 'tree' ? /--profile\b/ : /(?:-concurrency N|--concurrency int)/;
 }
@@ -81,11 +82,32 @@ try {
     assert.equal(invalidSubcommand.status, invalid.status);
     assert.match(invalidSubcommand.stderr, /not-a-real-option/);
   }
+  const file = '校验 file.bin';
+  fs.writeFileSync(path.join(temp, file), Buffer.from([0, 255, 128, 10]));
+  fs.writeFileSync(path.join(temp, 'empty'), '');
+  const binaryLine = `1f6d00cbabcca8fc08047742afdf6cf0  ${file}\n`;
+  const emptyLine = 'd41d8cd98f00b204e9800998ecf8427e  empty\n';
+  for (const args of [['s3md5sum'], ['s3flow', 'md5sum'], ['s3flow', 's3md5sum']]) {
+    const result = npmExec([...args, file, 'empty', file]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, binaryLine + emptyLine + binaryLine);
+    const mixed = npmExec([...args, file, 'missing.bin', 'empty']);
+    assert.equal(mixed.status, 1, mixed.stderr);
+    assert.equal(mixed.stdout, binaryLine + emptyLine);
+    assert.match(mixed.stderr, /missing\.bin/);
+    assert.doesNotMatch(mixed.stderr, /\x1b/);
+    const table = npmExec([...args, '--table', file, 'empty']);
+    assert.equal(table.status, 0, table.stderr);
+    assert.match(table.stdout, /MD5/);
+    assert.match(table.stdout, /成功 2/);
+    assert.doesNotMatch(table.stdout, /\x1b/);
+  }
   const rootHelp = npmExec(['s3flow', '--help']);
   assert.equal(rootHelp.status, 0, rootHelp.stderr);
   assert.match(rootHelp.stdout, /get/);
   assert.match(rootHelp.stdout, /push/);
   assert.match(rootHelp.stdout, /tree/);
+  assert.match(rootHelp.stdout, /md5sum/);
   const rootVersion = npmExec(['s3flow', '--version']);
   assert.equal(rootVersion.status, 0, rootVersion.stderr);
   assert.match(rootVersion.stdout, /^s3flow /);
@@ -100,6 +122,9 @@ try {
   const globalRoot = process.platform === 'win32' ? path.join(prefix, 'node_modules') : path.join(prefix, 'lib', 'node_modules');
   const installedRoot = path.join(globalRoot, packageName);
   assert.equal(fs.lstatSync(installedRoot).isSymbolicLink(), false);
+  const checksums = execute(process.execPath, [path.join(installedRoot, 'npm', 's3md5sum.cjs'), '--plain', 'empty', file], { cwd: temp });
+  assert.equal(checksums.status, 0, checksums.stderr);
+  assert.equal(checksums.stdout, emptyLine + binaryLine);
   for (const [command, subcommand] of commands) {
     const shim = process.platform === 'win32' ? path.join(prefix, `${command}.cmd`) : path.join(prefix, 'bin', command);
     assert.ok(fs.existsSync(shim), `Missing global command: ${shim}`);
